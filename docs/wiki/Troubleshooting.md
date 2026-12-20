@@ -106,13 +106,13 @@ logger:
 2. **Increase Sample Rate** - Higher sample rate = less processing
 3. **Reduce stats window** - Fewer spots stored (default: 15 min)
 
-## HACS Specific Issues
+## Installation Issues
 
 ### Integration Not Found After Install
 
 1. Fully restart Home Assistant (not just reload)
 2. Clear browser cache
-3. Check HACS download completed successfully
+3. Check that PSKReporter HA Bridge is listed as installed under Settings > Marketplace (HACS on Home Assistant older than 2026.11)
 
 ### "Custom Repository" Error
 
@@ -202,5 +202,6 @@ DEBUG_MODE=True
 ## PSKReporter Status
 
 - **Website**: [pskreporter.info](https://pskreporter.info/)
-- **MQTT Feed**: [mqtt.pskreporter.info](http://mqtt.pskreporter.info/)
-- **Status Page**: Check for any announced outages
+- **MQTT Feed**: [mqtt.pskreporter.info](https://www.mqtt.pskreporter.info/)
+- **Service status**: [mqtt.pskreporter.info/status.html](https://www.mqtt.pskreporter.info/status.html) shows each stage of the feed for the last 24 hours. If it shows a fault, the cause is upstream and nothing on your side needs changing.
+- **Outage reports and questions about the feed**: the [pskr-mqtt mailing list](https://groups.io/g/pskr-mqtt/)

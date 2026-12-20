@@ -522,7 +522,7 @@ automation:
             {{ trigger.event.data.sender_callsign }} → {{ trigger.event.data.receiver_callsign }}
             on {{ trigger.event.data.band }} ({{ trigger.event.data.mode }})
             DXCC {{ trigger.event.data.matched_dxcc }} | SNR {{ trigger.event.data.snr }} dB
-            Distance: {{ trigger.event.data.distance_km | round(0) }} km
+            Distance: {{ trigger.event.data.distance_km | float(0) | round(0) | int }} km
 ```
 
 **Option B: Binary sensor-based (works with both HACS and Docker)**
@@ -593,6 +593,18 @@ If you're migrating from the Docker/MQTT bridge to the HACS integration, use thi
 | `binary_sensor.pskreporter_{call}_feed_health` | Simple ON/OFF health |
 | `sensor.pskreporter_{call}_connection_uptime` | Connection duration |
 | `sensor.pskreporter_{call}_reconnect_count` | Reconnection counter |
+
+### v2.6.0 New Sensors
+
+| Entity | Purpose |
+|--------|---------|
+| `sensor.pskreporter_{call}_activity_heatmap` | Rolling 24h hour×band activity matrix (state: total spots, attribute: full matrix) |
+
+### v2.5.0 New Sensors
+
+| Entity | Purpose |
+|--------|---------|
+| `sensor.pskreporter_{call}_dominant_direction` | Compass direction (N/NE/E/SE/S/SW/W/NW) with most spots, `bearing_degrees` attribute |
 
 ### v2.4.0 New Sensors
 

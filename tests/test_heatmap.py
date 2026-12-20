@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 # --- Standalone heatmap builder (mirrors coordinator logic without HA deps) ---
 
-HF_BANDS = ["160m", "80m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m"]
+from custom_components.pskr.const import HF_BANDS
 HEATMAP_WINDOW_HOURS = 24
 
 

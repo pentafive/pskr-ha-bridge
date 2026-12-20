@@ -10,7 +10,7 @@ import sys
 import importlib
 
 
-def test_scenario(name, env_vars, should_fail=False):
+def run_scenario(name, env_vars, should_fail=False):
     """
     Test a configuration scenario.
 
@@ -82,7 +82,7 @@ def main():
     results = []
 
     # Test 1: Minimal valid configuration
-    results.append(test_scenario(
+    results.append(run_scenario(
         "Minimal Valid Configuration",
         {
             'MY_CALLSIGN': 'W1AW',
@@ -92,7 +92,7 @@ def main():
     ))
 
     # Test 2: Full configuration with all options
-    results.append(test_scenario(
+    results.append(run_scenario(
         "Full Configuration",
         {
             'MY_CALLSIGN': 'K2ABC',
@@ -114,7 +114,7 @@ def main():
     ))
 
     # Test 3: Missing MY_CALLSIGN (should fail)
-    results.append(test_scenario(
+    results.append(run_scenario(
         "Missing MY_CALLSIGN (should fail)",
         {
             'HA_MQTT_BROKER': '192.168.1.100'
@@ -123,7 +123,7 @@ def main():
     ))
 
     # Test 4: Missing HA_MQTT_BROKER (should fail)
-    results.append(test_scenario(
+    results.append(run_scenario(
         "Missing HA_MQTT_BROKER (should fail)",
         {
             'MY_CALLSIGN': 'W1AW'
@@ -132,7 +132,7 @@ def main():
     ))
 
     # Test 5: Invalid SCRIPT_DIRECTION (should fail)
-    results.append(test_scenario(
+    results.append(run_scenario(
         "Invalid SCRIPT_DIRECTION (should fail)",
         {
             'MY_CALLSIGN': 'W1AW',
@@ -143,7 +143,7 @@ def main():
     ))
 
     # Test 6: Invalid PSK_TRANSPORT_MODE (should fail)
-    results.append(test_scenario(
+    results.append(run_scenario(
         "Invalid PSK_TRANSPORT_MODE (should fail)",
         {
             'MY_CALLSIGN': 'W1AW',
@@ -154,7 +154,7 @@ def main():
     ))
 
     # Test 7: Invalid port number (should fail)
-    results.append(test_scenario(
+    results.append(run_scenario(
         "Invalid Port Number (should fail)",
         {
             'MY_CALLSIGN': 'W1AW',
@@ -165,7 +165,7 @@ def main():
     ))
 
     # Test 8: Boolean conversion variations
-    results.append(test_scenario(
+    results.append(run_scenario(
         "Boolean Conversion Tests",
         {
             'MY_CALLSIGN': 'W1AW',
@@ -178,7 +178,7 @@ def main():
     ))
 
     # Test 9: Empty list parsing
-    results.append(test_scenario(
+    results.append(run_scenario(
         "Empty List Parsing",
         {
             'MY_CALLSIGN': 'W1AW',
@@ -190,7 +190,7 @@ def main():
     ))
 
     # Test 10: List with extra whitespace
-    results.append(test_scenario(
+    results.append(run_scenario(
         "List Parsing with Whitespace",
         {
             'MY_CALLSIGN': 'W1AW',

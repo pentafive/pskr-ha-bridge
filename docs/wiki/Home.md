@@ -12,11 +12,12 @@ Welcome to the PSKReporter HA Bridge wiki!
 
 ### Installation
 
-1. **HACS (Recommended)**
-   - Add `https://github.com/pentafive/pskr-ha-bridge` as a custom repository
-   - Install "PSKReporter Monitor"
-   - Restart Home Assistant
+1. **Home Assistant integration (Recommended)**
+   - Open Settings > Marketplace (HACS on Home Assistant older than 2026.11) and search for "PSKReporter"
+   - Install it
+   - Restart Home Assistant if asked (HACS always needs a restart)
    - Add via Settings > Devices & Services
+   - Requires Home Assistant 2024.12 or newer
 
 2. **Docker**
    ```bash
@@ -39,22 +40,40 @@ The setup wizard asks you to choose a monitor type first:
 
 ## Sensors Overview
 
-### Personal Monitor (78 sensors + 2 binary sensors in v2.4.0)
-- **Activity:** Total Spots, Unique Stations, Spots/min, Spots (1h), Last Spot
-- **Propagation:** Most Active Band/Mode, Min/Avg/Max Distance, Min/Avg/Max SNR
+### Personal Monitor (84 sensors + 2 binary sensors in v2.7.0)
+- **Activity:** Total Spots, Unique Stations, Spots/min, Spots (1h), Last Spot, Activity Heatmap
+- **Propagation:** Most Active Band/Mode, Min/Avg/Max Distance, Min/Avg/Max SNR, Dominant Direction
 - **Geographic:** Unique Countries, Farthest Station
 - **Derived:** DX Ratio (% > 5000km), Propagation Score
 - **Wanted:** Wanted Matches, Wanted List Size (+ Wanted Match binary sensor)
-- **Per-Band (50 sensors):** For each HF band (160m-6m): Spots, Avg SNR, Max Distance, Stations, Countries
+- **Per-Band (55 sensors):** For each of 11 bands (160m-6m, including 60m): Spots, Avg SNR, Max Distance, Stations, Countries
 - **Health:** Connection Status, Feed Status, Message Rate, Latency, Uptime
 
-### Global Monitor (22 sensors)
-- Activity: Global Spots, Global Unique Stations
+### Global Monitor (24 sensors)
+- Activity: Global Spots, Global Unique Stations, Activity Heatmap
 - Propagation: Most Active Band/Mode (Global)
 - Per-Band: 160m through 6m activity counts
 - Health: Same as personal
 
 ## What's New
+
+### v2.7.0 Features
+
+- **60m band** - Per-band sensors, the band filter and the activity heatmap now include 60m (5 MHz).
+
+### v2.6.0 Features
+
+- **Activity Heatmap** - Rolling 24-hour activity matrix (hour x band) as sensor attribute for visualization. New `activity_heatmap` sensor for both personal and global monitors.
+- **Dashboard Generator Presets** - `--preset minimal|standard|full` for different complexity levels. Minimal uses native HA cards only (no HACS frontend dependencies).
+- **Disconnect Rate-Limiting (v2)** - Max 1 WARNING per 5 minutes during extended MQTT outages, with disconnect count summary. Replaces v2.5.0 approach that still produced excessive warnings.
+
+### v2.5.0 Features
+
+- **DXCC Name Mapping** - Country names now appear alongside ADIF numeric codes in sensor attributes
+- **Bearing/Direction Sensor** - New `dominant_direction` sensor showing compass direction with most spots, plus `bearing_degrees` attribute
+- **Farthest Station Enrichment** - Now includes `bearing_degrees` and `country` attributes
+- **Better Disconnect Reasons** - Human-readable MQTT disconnect reason messages with paho-mqtt reason code mapping
+- **BMC Support Badge** - Buy Me a Coffee badge and support section
 
 ### v2.4.0 Features
 

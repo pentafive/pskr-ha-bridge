@@ -10,7 +10,7 @@
             name: Most Active Band
           - entity: sensor.pskreporter_${CALL_LOWER}_connection_status
             name: Connection
-          - entity: sensor.pskreporter_${CALL_LOWER}_last_spot
+          - entity: sensor.pskreporter_${CALL_LOWER}_last_spot_time
             name: Last Spot
       - type: entity
         entity: sensor.pskreporter_${CALL_LOWER}_total_spots

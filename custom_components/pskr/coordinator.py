@@ -197,6 +197,30 @@ class PSKReporterData:
     activity_heatmap: dict[int, dict[str, int]] = field(default_factory=dict)
 
 
+
+def topic_callsign(callsign: str) -> str:
+    """Return a callsign as it appears in a feed topic.
+
+    "/" separates topic levels, so the feed writes it as "." there:
+    W1ABC/P is published under W1ABC.P. The spot itself keeps the slash.
+    """
+    return callsign.upper().replace("/", ".")
+
+
+def spot_time(payload: dict) -> float:
+    """Return the time of a spot in Unix seconds.
+
+    "t_tx" is when the transmission started and is present when the feed can
+    work it out. "t" is whatever the receiving software reported, which for
+    FT8 can be the decode time, 11 to 14 seconds later.
+    """
+    for key in ("t_tx", "t"):
+        value = payload.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return value
+    return time.time()
+
+
 class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
     """Coordinator for PSKReporter data."""
 
@@ -471,7 +495,7 @@ class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
             return
 
         # Personal mode: subscribe to callsign-specific topics
-        callsign = self._callsign
+        callsign = topic_callsign(self._callsign)
 
         if self._direction in (DIRECTION_RX, DIRECTION_DUAL):
             # RX: any sender -> my callsign as receiver
@@ -576,6 +600,22 @@ class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
         if receiver:
             self._global_unique_stations.add(receiver)
 
+    def _other_station(self, spot: SpotData) -> tuple[str, str]:
+        """Return the callsign and DXCC code of the station at the far end.
+
+        In dual mode a spot can be either way round, so each spot is checked:
+        when this station sent it, the far end is the receiver.
+        """
+        if self._direction == DIRECTION_TX:
+            sent_by_me = True
+        elif self._direction == DIRECTION_RX:
+            sent_by_me = False
+        else:
+            sent_by_me = spot.sender_callsign.upper() == self._callsign
+        if sent_by_me:
+            return spot.receiver_callsign, spot.receiver_dxcc
+        return spot.sender_callsign, spot.sender_dxcc
+
     def _parse_spot(self, payload: dict, _topic: str) -> SpotData | None:
         """Parse spot data from MQTT payload."""
         try:
@@ -611,7 +651,7 @@ class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
                 frequency=frequency,
                 mode=mode,
                 snr=snr,
-                timestamp=payload.get("t", time.time()),
+                timestamp=spot_time(payload),
                 sender_locator=sender_locator,
                 receiver_locator=receiver_locator,
                 distance_km=distance_km,
@@ -945,16 +985,10 @@ class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
         band_spots: dict[str, list[SpotData]] = defaultdict(list)
 
         for spot in recent_spots:
-            if self._direction == DIRECTION_TX:
-                unique_stations.add(spot.receiver_callsign)
-                # Track receiver country for TX mode
-                if spot.receiver_dxcc:
-                    countries.add(spot.receiver_dxcc)
-            else:
-                unique_stations.add(spot.sender_callsign)
-                # Track sender country for RX mode
-                if spot.sender_dxcc:
-                    countries.add(spot.sender_dxcc)
+            other_station, other_dxcc = self._other_station(spot)
+            unique_stations.add(other_station)
+            if other_dxcc:
+                countries.add(other_dxcc)
 
             # Use band from spot (now populated from payload or calculated)
             band = spot.band if spot.band else self._get_band_from_frequency(spot.frequency)
@@ -992,12 +1026,7 @@ class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
         farthest_station_bearing = 0
         farthest_station_country = ""
         if farthest_spot:
-            if self._direction == DIRECTION_TX:
-                farthest_station = farthest_spot.receiver_callsign
-                dxcc_code = farthest_spot.receiver_dxcc
-            else:
-                farthest_station = farthest_spot.sender_callsign
-                dxcc_code = farthest_spot.sender_dxcc
+            farthest_station, dxcc_code = self._other_station(farthest_spot)
             farthest_station_country = get_dxcc_name(dxcc_code) if dxcc_code else ""
             farthest_station_distance = farthest_spot.distance_km
             farthest_station_bearing = farthest_spot.sender_azimuth
@@ -1051,14 +1080,10 @@ class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
             band_mode_counts: dict[str, int] = defaultdict(int)
 
             for spot in spots_in_band:
-                if self._direction == DIRECTION_TX:
-                    band_stations.add(spot.receiver_callsign)
-                    if spot.receiver_dxcc:
-                        band_countries.add(spot.receiver_dxcc)
-                else:
-                    band_stations.add(spot.sender_callsign)
-                    if spot.sender_dxcc:
-                        band_countries.add(spot.sender_dxcc)
+                other_station, other_dxcc = self._other_station(spot)
+                band_stations.add(other_station)
+                if other_dxcc:
+                    band_countries.add(other_dxcc)
                 band_mode_counts[spot.mode] += 1
 
             band_dominant_mode = (
@@ -1132,8 +1157,23 @@ class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
         return await self.hass.async_add_executor_job(self._calculate_statistics)
 
     async def async_shutdown(self) -> None:
-        """Shutdown the coordinator."""
-        if self._mqtt_client:
-            self._mqtt_client.loop_stop()
-            self._mqtt_client.disconnect()
+        """Stop refreshing, then disconnect from PSKReporter.
+
+        Home Assistant may call this more than once on unload.
+        """
+        await super().async_shutdown()
+        client = self._mqtt_client
+        if client:
+            # Stop the network thread before dropping the reference: its
+            # callbacks use self._mqtt_client until the thread has ended.
+            # loop_stop() waits for that thread, so it runs off the event loop.
+            await self.hass.async_add_executor_job(self._stop_mqtt, client)
+            if self._mqtt_client is client:
+                self._mqtt_client = None
             _LOGGER.info("Disconnected from PSKReporter MQTT")
+
+    @staticmethod
+    def _stop_mqtt(client: mqtt.Client) -> None:
+        """Stop the network thread and disconnect (blocking)."""
+        client.loop_stop()
+        client.disconnect()

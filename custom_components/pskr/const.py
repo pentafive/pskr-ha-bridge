@@ -39,7 +39,7 @@ GLOBAL_TOPICS: Final = [
 ]
 
 # HF bands for global per-band sensors
-HF_BANDS: Final = ["160m", "80m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m"]
+HF_BANDS: Final = ["160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m"]
 
 # PSKReporter MQTT settings
 PSK_BROKER: Final = "mqtt.pskreporter.info"
@@ -141,4 +141,8 @@ SENSOR_ACTIVITY_HEATMAP: Final = "activity_heatmap"
 HEATMAP_WINDOW_HOURS: Final = 24
 
 # Attribution
-ATTRIBUTION: Final = "Data provided by PSKReporter.info"
+# Wording asked for in the feed's terms of use (mqtt.pskreporter.info).
+ATTRIBUTION: Final = (
+    "Data from PSK Reporter by Philip Gladstone. "
+    "Live spots from mqtt.pskreporter.info by Tom Fanning M0LTE."
+)

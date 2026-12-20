@@ -65,7 +65,7 @@ class PSKReporterFeedHealthBinarySensor(
                 name="PSKReporter - Global Monitor",
                 manufacturer="PSKReporter.info",
                 model="PSKReporter HA Bridge (Global)",
-                sw_version="2.4.0",
+                sw_version="2.7.0",
                 configuration_url="https://pskreporter.info",
             )
         return DeviceInfo(
@@ -73,7 +73,7 @@ class PSKReporterFeedHealthBinarySensor(
             name=f"PSKReporter - {self.coordinator.callsign}",
             manufacturer="PSKReporter.info",
             model="PSKReporter HA Bridge",
-            sw_version="2.4.0",
+            sw_version="2.7.0",
             configuration_url="https://pskreporter.info",
         )
 
@@ -126,7 +126,7 @@ class PSKReporterWantedMatchBinarySensor(
             name=f"PSKReporter - {self.coordinator.callsign}",
             manufacturer="PSKReporter.info",
             model="PSKReporter HA Bridge",
-            sw_version="2.4.0",
+            sw_version="2.7.0",
             configuration_url="https://pskreporter.info",
         )
 

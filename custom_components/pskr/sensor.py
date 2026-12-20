@@ -459,7 +459,7 @@ class PSKReporterSensor(CoordinatorEntity[PSKReporterCoordinator], SensorEntity)
                 name="PSKReporter - Global Monitor",
                 manufacturer="PSKReporter.info",
                 model="PSKReporter HA Bridge (Global)",
-                sw_version="2.6.0",
+                sw_version="2.7.0",
                 configuration_url="https://pskreporter.info",
             )
         return DeviceInfo(
@@ -467,7 +467,7 @@ class PSKReporterSensor(CoordinatorEntity[PSKReporterCoordinator], SensorEntity)
             name=f"PSKReporter - {self.coordinator.callsign}",
             manufacturer="PSKReporter.info",
             model="PSKReporter HA Bridge",
-            sw_version="2.6.0",
+            sw_version="2.7.0",
             configuration_url="https://pskreporter.info",
         )
 
@@ -514,7 +514,7 @@ class PSKReporterBandSensor(CoordinatorEntity[PSKReporterCoordinator], SensorEnt
             name="PSKReporter - Global Monitor",
             manufacturer="PSKReporter.info",
             model="PSKReporter HA Bridge (Global)",
-            sw_version="2.6.0",
+            sw_version="2.7.0",
             configuration_url="https://pskreporter.info",
         )
 
@@ -616,7 +616,7 @@ class PSKReporterPersonalBandSensor(CoordinatorEntity[PSKReporterCoordinator], S
             name=f"PSKReporter - {self.coordinator.callsign}",
             manufacturer="PSKReporter.info",
             model="PSKReporter HA Bridge",
-            sw_version="2.6.0",
+            sw_version="2.7.0",
             configuration_url="https://pskreporter.info",
         )
 
@@ -635,8 +635,11 @@ class PSKReporterPersonalBandSensor(CoordinatorEntity[PSKReporterCoordinator], S
         attr_key = metric_config.get("attr_key", self._metric)
         value = getattr(band_stats, attr_key, None)
 
-        # Return None for zero distances/SNR to indicate no data
-        if self._metric in ("avg_snr", "max_distance") and value == 0:
+        # No spots on this band: there is no average or distance to report.
+        # With spots, an average SNR of exactly 0 dB is a real value.
+        if self._metric == "avg_snr" and not band_stats.spots:
+            return None
+        if self._metric == "max_distance" and value == 0:
             return None
         return value
 

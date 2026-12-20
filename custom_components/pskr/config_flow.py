@@ -48,7 +48,11 @@ from .const import (
     TRANSPORT_WS_TLS,
 )
 
-CALLSIGN_REGEX = re.compile(r"^[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,4}[A-Z](?:/[A-Z0-9]+)?$", re.IGNORECASE)
+# A base callsign, with an optional prefix (F/W1ABC) and up to two suffixes (W1ABC/P).
+CALLSIGN_REGEX = re.compile(
+    r"^(?:[A-Z0-9]{1,5}/)?[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,4}[A-Z](?:/[A-Z0-9]{1,5}){0,2}$",
+    re.IGNORECASE,
+)
 
 CONF_MONITOR_TYPE = "monitor_type"
 

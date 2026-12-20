@@ -348,12 +348,18 @@
             return result;
         }
 
+        // Home Assistant writes a callsign into entity IDs as a slug:
+        // lower case, anything else becomes "_" (W1ABC/P -> w1abc_p).
+        function entitySlug(callsign) {
+            return callsign.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+        }
+
         async function generateCallsignSection(callsign, color, templateName) {
             templateName = templateName || 'callsign-section';
             const template = await loadTemplate(templateName);
             return substitute(template, {
                 CALLSIGN: callsign.toUpperCase(),
-                CALL_LOWER: callsign.toLowerCase(),
+                CALL_LOWER: entitySlug(callsign),
                 COLOR: color
             });
         }
@@ -362,7 +368,7 @@
             const template = await loadTemplate('band-breakdown');
             return substitute(template, {
                 CALLSIGN: callsign.toUpperCase(),
-                CALL_LOWER: callsign.toLowerCase()
+                CALL_LOWER: entitySlug(callsign)
             });
         }
 
@@ -568,7 +574,7 @@ sections:
             name: Most Active Band
           - entity: sensor.pskreporter_\${CALL_LOWER}_connection_status
             name: Connection
-          - entity: sensor.pskreporter_\${CALL_LOWER}_last_spot
+          - entity: sensor.pskreporter_\${CALL_LOWER}_last_spot_time
             name: Last Spot
     column_span: 1`,
                 'comparison-section': `  - cards:

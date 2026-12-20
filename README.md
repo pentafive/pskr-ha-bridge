@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5.svg" alt="HACS Custom"></a>
+  <a href="https://www.home-assistant.io/integrations/marketplace"><img src="https://img.shields.io/badge/Home%20Assistant-Marketplace-41BDF5.svg" alt="Home Assistant Marketplace"></a>
   <a href="https://github.com/pentafive/pskr-ha-bridge/releases"><img src="https://img.shields.io/github/v/release/pentafive/pskr-ha-bridge" alt="GitHub Release"></a>
   <a href="https://github.com/pentafive/pskr-ha-bridge/blob/main/LICENSE"><img src="https://img.shields.io/github/license/pentafive/pskr-ha-bridge" alt="License"></a>
   <a href="https://github.com/pentafive/pskr-ha-bridge/actions/workflows/hacs-validation.yml"><img src="https://github.com/pentafive/pskr-ha-bridge/actions/workflows/hacs-validation.yml/badge.svg" alt="HACS Validation"></a>
@@ -12,7 +12,7 @@
 
 Monitor amateur radio digital mode propagation from [PSKReporter.info](https://pskreporter.info/) in Home Assistant. Track FT8, FT4, WSPR, and other digital modes with real-time statistics, band activity, and feed health monitoring.
 
-> Data provided by [PSKReporter.info](https://pskreporter.info/), created by Philip Gladstone (N1DQ). MQTT feed provided by [Tom, M0LTE](https://github.com/M0LTE). If you find the MQTT feed valuable, consider [supporting M0LTE on Ko-fi](https://ko-fi.com/m0lte).
+> Data from [PSK Reporter](https://pskreporter.info/) by Philip Gladstone (N1DQ). Live spots from [mqtt.pskreporter.info](https://www.mqtt.pskreporter.info/) by [Tom Fanning, M0LTE](https://github.com/M0LTE). If you find the MQTT feed valuable, consider [supporting M0LTE on Ko-fi](https://ko-fi.com/m0lte).
 
 > **Disclaimer:** This project is independently developed and is not affiliated with, endorsed by, or connected to PSKReporter.info or its maintainers.
 
@@ -20,7 +20,7 @@ Monitor amateur radio digital mode propagation from [PSKReporter.info](https://p
 
 - **Personal Callsign Monitoring** - Track spots for your specific callsign (RX, TX, or both)
 - **Global Propagation Monitor** - PSKReporter-wide statistics without a callsign
-- **Per-Band Activity** - Monitor propagation on 160m through 6m
+- **Per-Band Activity** - Monitor propagation on 160m through 6m, including 60m
 - **Feed Health Monitoring** - Real-time MQTT connection and data flow status
 - **Low-Resource Mode** - Count-only option for memory-constrained devices
 - **Rate Limiting** - Configurable message sampling for global monitoring
@@ -28,7 +28,7 @@ Monitor amateur radio digital mode propagation from [PSKReporter.info](https://p
 - **DXCC Wanted List** - Get alerts when specific DXCC/band combinations are spotted
 - **Activity Heatmap** - 24-hour rolling hour×band spot matrix for visualization
 - **Dashboard Presets** - Minimal, Standard, or Full dashboard complexity
-- **Two Deployment Options** - Native HACS integration or Docker/MQTT bridge
+- **Two Deployment Options** - Native Home Assistant integration or Docker/MQTT bridge
 
 ## Monitor Modes
 
@@ -49,17 +49,22 @@ Monitor PSKReporter-wide network activity:
 
 ## Installation
 
-### Option 1: HACS (Recommended)
+### Option 1: Home Assistant Integration (Recommended)
 
-1. Open HACS in Home Assistant
-2. Click the three dots menu > **Custom repositories**
-3. Add `https://github.com/pentafive/pskr-ha-bridge` as an **Integration**
-4. Search for "PSKReporter Monitor" and install
-5. Restart Home Assistant
-6. Go to **Settings > Devices & Services > Add Integration**
-7. Search for "PSKReporter Monitor" and configure
+<!-- ha-marketplace:exclude-start -->
+Install it from the Home Assistant Marketplace:
 
-### Option 2: Docker/MQTT Bridge
+1. Open **Settings > Marketplace** (Home Assistant 2026.11 or newer; on older versions, open **HACS**)
+2. Search for "PSKReporter" and install it
+3. Restart Home Assistant if asked (HACS always needs a restart)
+
+Then set it up:
+<!-- ha-marketplace:exclude-end -->
+
+1. Go to **Settings > Devices & Services > Add Integration**
+2. Search for "PSKReporter Monitor" and configure
+
+### Option 2: Docker/MQTT Bridge (standalone alternative)
 
 For container deployment or MQTT-based integration:
 
@@ -121,7 +126,7 @@ For container deployment or MQTT-based integration:
 | **Health** | Sequence Gaps | Missed messages detected | count |
 | **Health** | Parse Errors | Malformed messages | count |
 
-**v2.6.0:** Personal mode now includes 80 sensors + 2 binary sensors (9 activity + 10 extended + 2 wanted + 1 heatmap + 7 health + 50 per-band + 1 feed health binary + 1 wanted match binary).
+**v2.7.0:** Personal mode has 84 sensors + 2 binary sensors (9 activity + 10 extended + 2 wanted + 1 heatmap + 7 health + 55 per-band + 1 feed health binary + 1 wanted match binary).
 
 ### Global Monitor Sensors
 
@@ -212,7 +217,7 @@ The wanted list is a **detector, not a filter** — all spots still flow normall
 
 ## Configuration
 
-### HACS Integration
+### Home Assistant Integration
 
 The setup wizard guides you through configuration:
 
@@ -269,7 +274,7 @@ All configuration via environment variables. See `.env.example` for the full lis
 
 ## Requirements
 
-- **Home Assistant** 2024.1.0+ (for HACS integration)
+- **Home Assistant** 2024.12 or newer (for the integration)
 - **Internet connection** for PSKReporter MQTT feed
 - **Optional**: Amateur radio callsign (for personal monitoring)
 

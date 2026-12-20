@@ -12,6 +12,7 @@ from collections import deque, defaultdict
 import sys
 import traceback
 import re # For callsign cleaning regex
+import uuid
 
 # DXCC name lookup — use HACS module if available, else inline stub
 try:
@@ -491,11 +492,13 @@ def on_connect_psk(client, userdata, flags, rc, properties=None):
         print(f"INFO: Connected successfully to PSK Reporter Broker ({PSK_BROKER}). Mode: {SCRIPT_DIRECTION.upper()}")
         topics_to_subscribe = []
         topic_base = "pskr/filter/v2/+/{mode}/{sender}/{receiver}/#"
+        # "/" separates topic levels, so the feed writes W1ABC/P as W1ABC.P in the topic.
+        topic_call = MY_CALLSIGN.upper().replace('/', '.')
         if SCRIPT_DIRECTION.lower() in ["rx", "dual"]:
-            rx_topic = topic_base.format(mode=MODES_FILTER, sender='+', receiver=MY_CALLSIGN)
+            rx_topic = topic_base.format(mode=MODES_FILTER, sender='+', receiver=topic_call)
             topics_to_subscribe.append((rx_topic, 0)); print(f"INFO: Will subscribe to RX topic: {rx_topic}")
         if SCRIPT_DIRECTION.lower() in ["tx", "dual"]:
-            tx_topic = topic_base.format(mode=MODES_FILTER, sender=MY_CALLSIGN, receiver='+')
+            tx_topic = topic_base.format(mode=MODES_FILTER, sender=topic_call, receiver='+')
             topics_to_subscribe.append((tx_topic, 0)); print(f"INFO: Will subscribe to TX topic: {tx_topic}")
         if topics_to_subscribe:
             try:
@@ -559,7 +562,7 @@ def on_message_psk(client, userdata, msg):
         data = json.loads(payload_str)
         sender_call_orig = data.get("sc"); receiver_call_orig = data.get("rc")
         raw_sender_loc = data.get("sl"); raw_receiver_loc = data.get("rl")
-        snr = data.get("rp"); timestamp_unix = data.get("t"); frequency = data.get("f")
+        snr = data.get("rp"); timestamp_unix = data.get("t_tx") or data.get("t"); frequency = data.get("f")
         band = data.get("b"); signal_mode = data.get("md")
         sender_adif = data.get("sa"); receiver_adif = data.get("ra")
         if not all([sender_call_orig, receiver_call_orig, raw_sender_loc, isinstance(snr, (int, float)), timestamp_unix, band, signal_mode]): return
@@ -697,7 +700,7 @@ if __name__ == "__main__":
     if psk_transport_protocol == "websockets": print("INFO: Ensure 'websockets' library is installed (`pip install websockets`)")
 
     client_userdata = {'lookuplib': lookuplib, 'callinfo': callinfo} if pyhamtools_lookups_ok else None
-    psk_client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"ha_psk_listener_{MY_CALLSIGN}_{os.getpid()}", userdata=client_userdata, transport=psk_transport_protocol)
+    psk_client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"pskr-ha-bridge_{MY_CALLSIGN}_{uuid.uuid4().hex[:8]}", userdata=client_userdata, transport=psk_transport_protocol)
     psk_client.on_connect = on_connect_psk; psk_client.on_message = on_message_psk; psk_client.on_disconnect = on_disconnect
     psk_client.reconnect_delay_set(min_delay=5, max_delay=120)
     if use_tls:

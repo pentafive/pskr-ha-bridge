@@ -28,6 +28,7 @@ Requirements:
 """
 
 import argparse
+import re
 import sys
 import textwrap
 from pathlib import Path
@@ -83,13 +84,21 @@ def substitute(template: str, **kwargs) -> str:
     return result
 
 
+def entity_slug(callsign: str) -> str:
+    """Return a callsign as Home Assistant writes it into entity IDs.
+
+    Lower case, with anything else turned into "_": W1ABC/P -> w1abc_p.
+    """
+    return re.sub(r"[^a-z0-9]+", "_", callsign.lower()).strip("_")
+
+
 def generate_callsign_section(callsign: str, color: str, template_name: str = "callsign-section") -> str:
     """Generate a complete section for one callsign using template."""
     template = load_template(template_name)
     return substitute(
         template,
         CALLSIGN=callsign.upper(),
-        CALL_LOWER=callsign.lower(),
+        CALL_LOWER=entity_slug(callsign),
         COLOR=color,
     )
 
@@ -100,7 +109,7 @@ def generate_band_breakdown(callsign: str) -> str:
     return substitute(
         template,
         CALLSIGN=callsign.upper(),
-        CALL_LOWER=callsign.lower(),
+        CALL_LOWER=entity_slug(callsign),
     )
 
 

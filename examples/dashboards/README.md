@@ -51,6 +51,7 @@ dashboards/
 ├── templates/               # YAML templates (used by generator)
 │   ├── header.yaml
 │   ├── callsign-section.yaml
+│   ├── minimal-section.yaml
 │   ├── band-breakdown.yaml
 │   ├── global-section.yaml
 │   └── comparison-section.yaml

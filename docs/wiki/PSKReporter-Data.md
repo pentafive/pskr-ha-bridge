@@ -68,7 +68,8 @@ pskr/filter/v2/{band}/{mode}/{sender}/{receiver}/{flow}/{sequence}
   "f": 14074000,         // Frequency in Hz
   "md": "FT8",           // Mode
   "rp": -12,             // Signal report (dB)
-  "t": 1704067200,       // Unix timestamp
+  "t": 1704067200,       // Time the receiver reported (Unix seconds)
+  "t_tx": 1704067200,    // When the transmission started; left out when not known
   "sc": "W1ABC",         // Sender callsign
   "rc": "VK2XYZ",        // Receiver callsign
   "sl": "FM18",          // Sender grid square
@@ -107,6 +108,16 @@ pskr/filter/v2/{band}/{mode}/{sender}/{receiver}/{flow}/{sequence}
 |-------|------|-------------|
 | `sq` | Sequence | Message sequence number (for gap detection) |
 | `b` | Band | Amateur band designation (20m, 40m, etc.) |
+| `t` | Reported time | Whatever the receiving software reported: the transmission start for some programs, the decode time (11 to 14 seconds later for FT8) for others |
+| `t_tx` | Transmission start | Worked out by the feed where it can be. The integration uses it when present and `t` otherwise (v2.7.0+) |
+
+### Callsigns with a slash
+
+A `/` separates topic levels, so the feed writes it as `.` in the topic: spots for `W1ABC/P` are published under `W1ABC.P`. Enter your callsign with the slash; the integration converts it for the subscription (v2.7.0+). In entity IDs Home Assistant writes the slash as `_`, so `W1ABC/P` gives `sensor.pskreporter_w1abc_p_total_spots`; the dashboard generators do the same.
+
+### Feed terms and status
+
+The feed is a free volunteer service with [terms of use](https://www.mqtt.pskreporter.info/#terms) and a [service status page](https://www.mqtt.pskreporter.info/status.html). The integration follows the terms: one connection filtered to your callsign in personal mode, a client ID that names the program, and reconnects that back off to two minutes.
 
 ## Understanding the Statistics
 

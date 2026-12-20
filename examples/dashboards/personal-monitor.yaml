@@ -1,5 +1,10 @@
 # PSKReporter Personal Monitor Dashboard (HACS Integration)
 #
+# NOTE: This static example only covers sensors through v2.2.0.
+# For a complete dashboard with all current sensors, use the dashboard generator:
+#   Web:  https://pentafive.github.io/pskr-ha-bridge/dashboard-generator.html
+#   CLI:  python3 examples/dashboards/generate_dashboard.py YOUR_CALL
+#
 # Requirements:
 # - pskr-ha-bridge HACS integration configured with personal monitor
 # - HACS custom cards: mushroom, mini-graph-card

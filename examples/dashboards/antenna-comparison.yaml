@@ -1,5 +1,10 @@
 # PSKReporter Antenna Comparison Dashboard (HACS Integration)
 #
+# NOTE: This static example only covers sensors through v2.2.0.
+# For a complete dashboard with comparison view, use the dashboard generator:
+#   Web:  https://pentafive.github.io/pskr-ha-bridge/dashboard-generator.html
+#   CLI:  python3 examples/dashboards/generate_dashboard.py CALL1 CALL2
+#
 # Purpose: Compare reception performance between two stations/antennas
 #
 # Requirements:

@@ -1,13 +1,15 @@
 {
   "domain": "pskr",
   "name": "PSKReporter HA Bridge",
+  "categories": ["diy_makers.web_data_connectors"],
   "codeowners": ["@pentafive"],
   "config_flow": true,
+  "connectivity": ["cloud"],
   "dependencies": [],
   "documentation": "https://github.com/pentafive/pskr-ha-bridge",
   "integration_type": "service",
   "iot_class": "cloud_push",
   "issue_tracker": "https://github.com/pentafive/pskr-ha-bridge/issues",
   "requirements": ["paho-mqtt>=2.0.0", "pyhamtools>=0.11.0"],
-  "version": "2.6.0"
+  "version": "2.7.0"
 }

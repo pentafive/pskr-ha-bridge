@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.0] - 2026-12-20
+
+### Added
+- **60m band** - 60m (5 MHz) was recognised when working out a spot's band but was missing from the list that creates per-band sensors, the band filter and the activity heatmap. It is now included: 5 new per-band sensors in personal mode, 1 in global mode. Requested in [#1](https://github.com/pentafive/pskr-ha-bridge/issues/1).
+- **Marketplace metadata** - `categories` and `connectivity` in the manifest, and brand images in `custom_components/pskr/brand/` so the Home Assistant Marketplace can show them before install.
+- Tests that exercise the band list, entity creation and shutdown through the integration's own code, run in CI.
+
+### Fixed
+- **Callsigns with a slash received no spots.** The feed writes `/` as `.` in the topic (`W1ABC/P` is published under `W1ABC.P`); the subscription now does the same. Callsigns with a prefix, such as `F/W1ABC`, are accepted at setup. Docker bridge included.
+- **Dual mode counted your own station.** With direction set to Dual, spots you transmitted were read the same way as spots you received, so your own callsign and country were counted among stations heard and could appear as the farthest station. Each spot is now read by which way it went.
+- Dashboard generators (web and script) wrote a slash callsign into entity IDs unchanged; they now use Home Assistant's form (`w1abc_p`).
+- Unloading no longer waits for the MQTT network thread on Home Assistant's event loop.
+- Per-band Average SNR showed unknown when the average was exactly 0 dB. It now shows 0, and stays unknown only when the band has no spots.
+- Shutdown now stops the coordinator's refresh as well as the MQTT client, and is safe when Home Assistant calls it twice on unload.
+- Dashboards: the minimal preset (template and web generator) referred to the Last Spot sensor by a wrong entity ID; it is `sensor.pskreporter_<call>_last_spot_time`.
+- The device page showed version 2.4.0; it now shows the installed version.
+- Docs: sensor counts corrected (personal mode had 79 sensors in v2.6.0, not 80).
+
+### Changed
+- Spot times use the feed's new `t_tx` field (when the transmission started) when it is present, and the receiver's reported time otherwise. For FT8 the reported time can be the decode time, 11 to 14 seconds later.
+- The credit shown on each entity follows the wording the feed's [terms of use](https://www.mqtt.pskreporter.info/#terms) ask for, naming Philip Gladstone and Tom Fanning M0LTE.
+- Docker bridge: the client ID starts with the program name and ends with a random suffix, as the terms ask.
+- Troubleshooting links to the feed's new [service status page](https://www.mqtt.pskreporter.info/status.html).
+- Minimum Home Assistant version is now **2024.12** (`hacs.json`), the first release that provides what the options flow uses.
+- README and wiki install steps describe the Home Assistant Marketplace (HACS on Home Assistant older than 2026.11); wiki brought up to date with v2.5.0 and v2.6.0 features.
+- Static example dashboards are marked as covering sensors through v2.2.0, with a pointer to the dashboard generator.
+
+---
+
 ## [2.6.0] - 2026-02-07
 
 ### Added
