@@ -115,9 +115,13 @@ pskr/filter/v2/{band}/{mode}/{sender}/{receiver}/{flow}/{sequence}
 
 A `/` separates topic levels, so the feed writes it as `.` in the topic: spots for `W1ABC/P` are published under `W1ABC.P`. Enter your callsign with the slash; the integration converts it for the subscription (v2.7.0+). In entity IDs Home Assistant writes the slash as `_`, so `W1ABC/P` gives `sensor.pskreporter_w1abc_p_total_spots`; the dashboard generators do the same.
 
+### Receiver info
+
+`pskr/rxinfo/{callsign}` holds one retained message per active receiver, with the antenna, rig, decoder software and locator the station reports to PSK Reporter. A personal monitor subscribes to its own and shows it as the Receiver Info sensor (v2.8.0+). The feed refreshes the list hourly; an empty message means the station is no longer listed, and the sensor then reads "Not listed".
+
 ### Feed terms and status
 
-The feed is a free volunteer service with [terms of use](https://www.mqtt.pskreporter.info/#terms) and a [service status page](https://www.mqtt.pskreporter.info/status.html). The integration follows the terms: one connection filtered to your callsign in personal mode, a client ID that names the program, and reconnects that back off to two minutes.
+The feed is a free volunteer service with [terms of use](https://www.mqtt.pskreporter.info/#terms) and a [service status page](https://www.mqtt.pskreporter.info/status.html). The integration follows the terms: one connection filtered to your callsign in personal mode, the 1% sample feed by default in global mode, a client ID that names the program, and reconnects that back off to two minutes. The Service Status sensor reads the status page's data file every 10 minutes (v2.8.0+).
 
 ## Understanding the Statistics
 
@@ -127,7 +131,7 @@ The feed is a free volunteer service with [terms of use](https://www.mqtt.pskrep
 - **Message**: Raw MQTT message from the feed
 
 In personal mode, each message = one spot for your callsign.
-In global mode, you receive ALL spots (sampled at 1:N rate).
+In global mode the default is the feed's own 1% sample of all spots, and every message received is counted. With the Full feed you receive every FT8 and FT4 spot: Global Spots counts them all (the heatmap counts those on the bands it lists), while the per-band, mode and station figures come from 1 message in N.
 
 ### Band Activity
 

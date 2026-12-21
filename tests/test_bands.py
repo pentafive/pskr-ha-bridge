@@ -59,7 +59,7 @@ async def test_personal_mode_creates_five_sensors_per_band(
     created = await _created_entities(hass, "personal")
     per_band = [e for e in created if isinstance(e, sensor_module.PSKReporterPersonalBandSensor)]
     assert len(per_band) == len(HF_BANDS) * len(sensor_module.PERSONAL_BAND_METRICS) == 55
-    assert len(created) == 84
+    assert len(created) == 87
 
 
 async def test_global_mode_creates_one_sensor_per_band(
@@ -68,7 +68,7 @@ async def test_global_mode_creates_one_sensor_per_band(
     created = await _created_entities(hass, MONITOR_GLOBAL)
     per_band = [e for e in created if isinstance(e, sensor_module.PSKReporterBandSensor)]
     assert len(per_band) == len(HF_BANDS) == 11
-    assert len(created) == 24
+    assert len(created) == 26
 
 
 async def test_shutdown_disconnects_once_and_can_repeat(

@@ -50,12 +50,14 @@
           "country_allow": "Country Allow List (DXCC)",
           "country_block": "Country Block List (DXCC)",
           "band_filter": "Band Filter",
-          "dxcc_wanted": "DXCC/Band Wanted List"
+          "dxcc_wanted": "DXCC/Band Wanted List",
+          "global_feed": "Global Feed",
+          "service_status": "Check Feed Service Status"
         },
         "data_description": {
           "transport": "MQTT transport method for connecting to PSKReporter (WebSocket+TLS recommended)",
           "count_only": "Only count spots without storing details (reduces memory usage)",
-          "sample_rate": "Process 1 in N messages (higher = less CPU, 1 = all messages)",
+          "sample_rate": "Full feed only: process 1 in N messages (higher = less CPU, 1 = all messages)",
           "min_distance": "Only show spots beyond this distance (0 = no minimum)",
           "max_distance": "Only show spots within this distance (0 = no maximum)",
           "mode_filter": "Only show spots using these modes (empty = all modes)",
@@ -64,7 +66,9 @@
           "country_allow": "Only include spots from these DXCC country codes (comma-separated, e.g., 291,100)",
           "country_block": "Exclude spots from these DXCC country codes (comma-separated)",
           "band_filter": "Only include spots on these bands (empty = all bands)",
-          "dxcc_wanted": "DXCC:Band pairs to watch for (comma-separated, e.g., 339:20m,150:40m). Fires events on match."
+          "dxcc_wanted": "DXCC:Band pairs to watch for (comma-separated, e.g., 339:20m,150:40m). Fires events on match.",
+          "global_feed": "Sampled takes 1% of all spots, chosen by the feed's server, and is what the feed's terms of use ask of displays like this. Full takes every FT8 and FT4 spot, several hundred a second.",
+          "service_status": "Read the feed operator's status file every 10 minutes, to tell a fault at the feed from a fault on your side"
         }
       }
     }
@@ -184,6 +188,25 @@
       },
       "band_unique_countries": {
         "name": "{band} Countries"
+      },
+      "activity_heatmap": {
+        "name": "Activity Heatmap"
+      },
+      "service_status": {
+        "name": "Service Status",
+        "state": {
+          "ok": "Working normally",
+          "degraded": "One public server has a fault",
+          "no_upstream": "No spots arriving from PSK Reporter",
+          "delivery_fault": "Spots are not being delivered",
+          "ingester_fault": "No spots are being published"
+        }
+      },
+      "service_spot_rate": {
+        "name": "Service Spot Rate"
+      },
+      "receiver_info": {
+        "name": "Receiver Info"
       }
     },
     "binary_sensor": {

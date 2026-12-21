@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import ssl
@@ -28,13 +29,17 @@ from .const import (
     CONF_COUNTRY_FILTER,
     CONF_DIRECTION,
     CONF_DXCC_WANTED,
+    CONF_GLOBAL_FEED,
     CONF_MAX_DISTANCE,
     CONF_MIN_DISTANCE,
     CONF_MODE_FILTER,
     CONF_SAMPLE_RATE,
+    CONF_SERVICE_STATUS,
     CONF_TRANSPORT,
     DEFAULT_COUNT_ONLY,
+    DEFAULT_GLOBAL_FEED,
     DEFAULT_SAMPLE_RATE,
+    DEFAULT_SERVICE_STATUS,
     DEFAULT_SPOT_TTL,
     DEFAULT_STATS_WINDOW,
     DEFAULT_TRANSPORT,
@@ -47,16 +52,21 @@ from .const import (
     FEED_HEALTHY_THRESHOLD_GLOBAL,
     FEED_HEALTHY_THRESHOLD_PERSONAL,
     FEED_LOW_ACTIVITY_THRESHOLD,
+    GLOBAL_FEED_SAMPLED,
+    GLOBAL_SAMPLED_TOPICS,
     GLOBAL_TOPICS,
     HEATMAP_WINDOW_HOURS,
     HF_BANDS,
     MONITOR_GLOBAL,
     MONITOR_PERSONAL,
     PSK_BROKER,
+    RXINFO_TOPIC_PREFIX,
+    SAMPLED_FEED_RATE,
     TRANSPORT_CONFIG,
     UPDATE_INTERVAL,
 )
 from .dxcc_names import get_dxcc_name
+from .service_status import ServiceStatus, async_get_monitor
 from .wanted_list import parse_wanted_list
 
 _LOGGER = logging.getLogger(__name__)
@@ -196,6 +206,11 @@ class PSKReporterData:
     # Activity heatmap (v2.6.0) — hour (0-23) → band → count
     activity_heatmap: dict[int, dict[str, int]] = field(default_factory=dict)
 
+    # v2.8.0
+    global_feed: str = ""  # "sampled" or "full" in global mode
+    service_status: ServiceStatus | None = None  # None when the check is switched off
+    receiver_info: dict[str, Any] | None = None  # what PSK Reporter lists for this station
+
 
 
 def topic_callsign(callsign: str) -> str:
@@ -263,7 +278,28 @@ class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
         if not self._callsign:
             self._monitor_type = MONITOR_GLOBAL
         self._count_only = entry.options.get(CONF_COUNT_ONLY, DEFAULT_COUNT_ONLY)
-        self._sample_rate = entry.options.get(CONF_SAMPLE_RATE, DEFAULT_SAMPLE_RATE)
+        self._global_feed = entry.options.get(CONF_GLOBAL_FEED, DEFAULT_GLOBAL_FEED)
+        # v2.8.0: local sampling is for the full global feed only.
+        # - A personal monitor is already filtered to one callsign by the
+        #   broker, and must see every one of its spots. (Until v2.7.0 the
+        #   sample rate was applied here too, dropping 9 spots in 10.)
+        # - The sampled global feed is thinned to 1 in 100 by the broker.
+        if self._monitor_type != MONITOR_GLOBAL or self._global_feed == GLOBAL_FEED_SAMPLED:
+            self._sample_rate = 1
+        else:
+            self._sample_rate = entry.options.get(CONF_SAMPLE_RATE, DEFAULT_SAMPLE_RATE)
+        # Sequence numbers run across the whole feed, so gaps are only looked
+        # for where they always were: when a sample rate of 1 was chosen.
+        self._track_sequence_gaps = (
+            entry.options.get(CONF_SAMPLE_RATE, DEFAULT_SAMPLE_RATE) == 1
+            and self._effective_sample_rate == 1
+        )
+        self._service_status_enabled = entry.options.get(
+            CONF_SERVICE_STATUS, DEFAULT_SERVICE_STATUS
+        )
+        self._service_monitor = async_get_monitor(hass)
+        self._service_status: ServiceStatus | None = None
+        self._receiver_info: dict[str, Any] | None = None
 
         # Transport configuration (v2.2.0)
         self._transport_mode = entry.options.get(CONF_TRANSPORT, DEFAULT_TRANSPORT)
@@ -398,6 +434,10 @@ class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
                     )
             else:
                 _LOGGER.info("Connected to PSKReporter MQTT")
+            # The retained receiver-info message is sent again after subscribing.
+            # If the station was delisted while we were away nothing arrives, so
+            # what was held before must not be kept.
+            self._receiver_info = None
             self._subscribe_topics()
         else:
             _LOGGER.error("MQTT connection failed: %s", reason_code)
@@ -487,8 +527,10 @@ class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
         self._health.subscribed_topics = []
 
         if self._monitor_type == MONITOR_GLOBAL:
-            # Global mode: subscribe to FT8 + FT4 (covers 90%+ of activity)
-            for topic in GLOBAL_TOPICS:
+            # Global mode: the broker's 1% sample of every mode by default,
+            # or all of FT8 + FT4 when the full feed is chosen
+            sampled = self._global_feed == GLOBAL_FEED_SAMPLED
+            for topic in GLOBAL_SAMPLED_TOPICS if sampled else GLOBAL_TOPICS:
                 self._mqtt_client.subscribe(topic, qos=0)
                 self._health.subscribed_topics.append(topic)
                 _LOGGER.info("Subscribed to global topic: %s", topic)
@@ -511,6 +553,11 @@ class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
             self._health.subscribed_topics.append(topic_tx)
             _LOGGER.info("Subscribed to TX topic: %s", topic_tx)
 
+        # Receiver details for this station (v2.8.0): one retained message
+        topic_rxinfo = f"{RXINFO_TOPIC_PREFIX}{callsign}"
+        self._mqtt_client.subscribe(topic_rxinfo, qos=0)
+        self._health.subscribed_topics.append(topic_rxinfo)
+
     def _on_message(
         self,
         _client: mqtt.Client,
@@ -518,6 +565,11 @@ class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
         msg: mqtt.MQTTMessage,
     ) -> None:
         """Handle incoming MQTT message."""
+        if msg.topic.startswith(RXINFO_TOPIC_PREFIX):
+            # Not a spot: keep it out of the spot counters and the heatmap
+            self._handle_receiver_info(msg.payload)
+            return
+
         now = time.time()
         self._health.total_messages += 1
         self._health.last_message_time = now
@@ -552,7 +604,7 @@ class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
 
         try:
             # Track sequence gaps (only meaningful for non-sampled messages)
-            if self._sample_rate == 1 and "sq" in payload:
+            if self._track_sequence_gaps and "sq" in payload:
                 seq = int(payload["sq"])
                 if self._last_sequence is not None:
                     gap = seq - self._last_sequence - 1
@@ -586,12 +638,35 @@ class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
             self._health.parse_errors += 1
             _LOGGER.debug("Error processing spot: %s", err)
 
+    def _handle_receiver_info(self, raw: bytes) -> None:
+        """Store what PSK Reporter lists for this station (MQTT thread)."""
+        info: dict[str, Any] | None = None
+        if raw:
+            try:
+                parsed = json.loads(raw.decode("utf-8"))
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                _LOGGER.debug("Unreadable receiver info: %s", raw)
+                return
+            if not isinstance(parsed, dict):
+                return
+            info = parsed
+        # An empty message means the station is no longer listed
+        self._receiver_info = info
+        with contextlib.suppress(RuntimeError):  # Home Assistant is stopping
+            asyncio.run_coroutine_threadsafe(self.async_request_refresh(), self.hass.loop)
+
     def _process_global_spot(self, payload: dict) -> None:
         """Lightweight spot processing for global/count-only mode."""
-        band = payload.get("b", "Unknown")
-        mode = payload.get("md", "Unknown")
+        band = payload.get("b") or "Unknown"
+        mode = payload.get("md") or "Unknown"
         sender = payload.get("sc", "")
         receiver = payload.get("rc", "")
+
+        # The sampled feed marks a part it could not validate as UNKNOWN
+        if str(band).upper() == "UNKNOWN":
+            band = "Unknown"
+        if str(mode).upper() == "UNKNOWN":
+            mode = "Unknown"
 
         self._global_band_counts[band] += 1
         self._global_mode_counts[mode] += 1
@@ -920,27 +995,25 @@ class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
         if self._monitor_type == MONITOR_GLOBAL or self._count_only:
             self._reset_global_stats_if_needed()
 
-            most_active_band = (
-                max(self._global_band_counts, key=self._global_band_counts.get)
-                if self._global_band_counts else "Unknown"
-            )
-            most_active_mode = (
-                max(self._global_mode_counts, key=self._global_mode_counts.get)
-                if self._global_mode_counts else "Unknown"
-            )
-            total_spots = sum(self._global_band_counts.values())
+            # Work on copies: the MQTT thread adds keys to the live counters
+            band_counts = dict(self._global_band_counts)
+            mode_counts = dict(self._global_mode_counts)
+            most_active_band = self._most_counted(band_counts)
+            most_active_mode = self._most_counted(mode_counts)
+            total_spots = sum(band_counts.values())
 
             return PSKReporterData(
                 total_spots=total_spots,
                 unique_stations=len(self._global_unique_stations),
                 most_active_band=most_active_band,
                 most_active_mode=most_active_mode,
-                band_counts=dict(self._global_band_counts),
-                mode_counts=dict(self._global_mode_counts),
+                band_counts=band_counts,
+                mode_counts=mode_counts,
                 connected=self._connected,
                 health=health,
                 monitor_type=self._monitor_type,
-                sample_rate=self._sample_rate,
+                sample_rate=self._effective_sample_rate,
+                global_feed=self._global_feed if self._monitor_type == MONITOR_GLOBAL else "",
                 processed_messages=self._processed_messages,
                 global_unique_stations=len(self._global_unique_stations),
                 wanted_list_size=len(self._wanted_set),
@@ -1152,9 +1225,29 @@ class PSKReporterCoordinator(DataUpdateCoordinator[PSKReporterData]):
             activity_heatmap=activity_heatmap,
         )
 
+    @property
+    def _effective_sample_rate(self) -> int:
+        """How many spots on the air each counted message stands for."""
+        if self._monitor_type == MONITOR_GLOBAL and self._global_feed == GLOBAL_FEED_SAMPLED:
+            return SAMPLED_FEED_RATE
+        return self._sample_rate
+
+    @staticmethod
+    def _most_counted(counts: dict[str, int]) -> str:
+        """Return the busiest key, leaving out spots whose key was not known."""
+        known = {key: count for key, count in counts.items() if key != "Unknown"}
+        return max(known, key=known.get) if known else "Unknown"
+
     async def _async_update_data(self) -> PSKReporterData:
         """Fetch data from coordinator."""
-        return await self.hass.async_add_executor_job(self._calculate_statistics)
+        data = await self.hass.async_add_executor_job(self._calculate_statistics)
+        if self._service_status_enabled:
+            # Never waits and never raises: the file is read in the
+            # background, at most once per interval for the whole instance
+            self._service_status = self._service_monitor.async_get()
+            data.service_status = self._service_status
+        data.receiver_info = self._receiver_info
+        return data
 
     async def async_shutdown(self) -> None:
         """Stop refreshing, then disconnect from PSKReporter.

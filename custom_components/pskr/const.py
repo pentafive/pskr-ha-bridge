@@ -3,6 +3,7 @@
 from typing import Final
 
 DOMAIN: Final = "pskr"
+VERSION: Final = "2.8.0"
 
 # Configuration keys
 CONF_CALLSIGN: Final = "callsign"
@@ -15,6 +16,8 @@ CONF_BAND_FILTER: Final = "band_filter"
 CONF_MODE_FILTER: Final = "mode_filter"
 CONF_COUNT_ONLY: Final = "count_only"
 CONF_SAMPLE_RATE: Final = "sample_rate"
+CONF_GLOBAL_FEED: Final = "global_feed"
+CONF_SERVICE_STATUS: Final = "service_status"
 CONF_CALLSIGN_ALLOW: Final = "callsign_allow"
 CONF_CALLSIGN_BLOCK: Final = "callsign_block"
 CONF_COUNTRY_ALLOW: Final = "country_allow"
@@ -32,11 +35,32 @@ DIRECTION_DUAL: Final = "dual"
 
 DIRECTION_OPTIONS: Final = [DIRECTION_RX, DIRECTION_TX, DIRECTION_DUAL]
 
-# Global subscription topics (FT8 + FT4 for efficiency)
+# Global mode, full feed: every FT8 and FT4 spot (several hundred a second)
 GLOBAL_TOPICS: Final = [
     "pskr/filter/v2/+/FT8/+/+/#",
     "pskr/filter/v2/+/FT4/+/+/#",
 ]
+
+# Global mode, sampled feed (v2.8.0): a random 1% of all spots, chosen by the
+# broker. The feed's terms of use ask programs with many users not to take
+# whole bands; this topic exists for displays like this one.
+GLOBAL_SAMPLED_TOPICS: Final = ["pskr/filter/v2raw_1pc/#"]
+GLOBAL_FEED_SAMPLED: Final = "sampled"
+GLOBAL_FEED_FULL: Final = "full"
+GLOBAL_FEED_OPTIONS: Final = [GLOBAL_FEED_SAMPLED, GLOBAL_FEED_FULL]
+DEFAULT_GLOBAL_FEED: Final = GLOBAL_FEED_SAMPLED
+SAMPLED_FEED_RATE: Final = 100  # the sampled feed carries 1 spot in 100
+
+# Receiver details PSK Reporter holds for a station (v2.8.0): one retained
+# message per receiver. An empty message means the receiver has gone.
+RXINFO_TOPIC_PREFIX: Final = "pskr/rxinfo/"
+
+# The feed operator's service status (v2.8.0)
+SERVICE_STATUS_URL: Final = "https://www.mqtt.pskreporter.info/status.json"
+# The file is about 48 KB and is served by a volunteer, so it is read sparingly
+SERVICE_STATUS_INTERVAL: Final = 600  # seconds between reads, for the whole instance
+SERVICE_STATUS_TIMEOUT: Final = 15  # seconds
+DEFAULT_SERVICE_STATUS: Final = True
 
 # HF bands for global per-band sensors
 HF_BANDS: Final = ["160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m"]
@@ -74,7 +98,7 @@ DEFAULT_STATS_WINDOW: Final = 900  # 15 minutes in seconds
 DEFAULT_CLEANUP_INTERVAL: Final = 60  # seconds
 DEFAULT_SPOT_TTL: Final = 900  # 15 minutes
 DEFAULT_COUNT_ONLY: Final = False
-DEFAULT_SAMPLE_RATE: Final = 10  # Process 1 in N messages for global mode
+DEFAULT_SAMPLE_RATE: Final = 10  # Global mode, full feed: process 1 in N messages
 
 # Sensor update interval
 UPDATE_INTERVAL: Final = 30  # seconds

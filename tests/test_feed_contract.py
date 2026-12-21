@@ -55,7 +55,11 @@ async def test_portable_callsign_subscribes_to_one_topic_level(
     coordinator._subscribe_topics()
 
     topics = [call.args[0] for call in coordinator._mqtt_client.subscribe.call_args_list]
-    assert topics == ["pskr/filter/v2/+/+/+/W1ABC.P/#", "pskr/filter/v2/+/+/W1ABC.P/+/#"]
+    assert topics == [
+        "pskr/filter/v2/+/+/+/W1ABC.P/#",
+        "pskr/filter/v2/+/+/W1ABC.P/+/#",
+        "pskr/rxinfo/W1ABC.P",
+    ]
     # the spot itself keeps the slash, so matching still uses the callsign as entered
     assert coordinator.callsign == "W1ABC/P"
 

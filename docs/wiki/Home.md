@@ -40,7 +40,7 @@ The setup wizard asks you to choose a monitor type first:
 
 ## Sensors Overview
 
-### Personal Monitor (84 sensors + 2 binary sensors in v2.7.0)
+### Personal Monitor (87 sensors + 2 binary sensors in v2.8.0)
 - **Activity:** Total Spots, Unique Stations, Spots/min, Spots (1h), Last Spot, Activity Heatmap
 - **Propagation:** Most Active Band/Mode, Min/Avg/Max Distance, Min/Avg/Max SNR, Dominant Direction
 - **Geographic:** Unique Countries, Farthest Station
@@ -48,14 +48,23 @@ The setup wizard asks you to choose a monitor type first:
 - **Wanted:** Wanted Matches, Wanted List Size (+ Wanted Match binary sensor)
 - **Per-Band (55 sensors):** For each of 11 bands (160m-6m, including 60m): Spots, Avg SNR, Max Distance, Stations, Countries
 - **Health:** Connection Status, Feed Status, Message Rate, Latency, Uptime
+- **Service:** Service Status, Service Spot Rate (the feed operator's own status)
+- **Station:** Receiver Info (what PSK Reporter lists for your station)
 
-### Global Monitor (24 sensors)
+### Global Monitor (26 sensors)
 - Activity: Global Spots, Global Unique Stations, Activity Heatmap
 - Propagation: Most Active Band/Mode (Global)
 - Per-Band: 160m through 6m activity counts
-- Health: Same as personal
+- Health and Service: Same as personal
 
 ## What's New
+
+### v2.8.0 Features
+
+- **Personal monitors see every spot** - Until v2.7.0 the sample rate (default 1 in 10) was applied to personal monitors as well as global ones. Your totals, station counts and wanted-list matches now come from all of your spots, so expect them to rise.
+- **Global mode uses the feed's 1% sample** - Lighter for you and for the volunteer-run feed, and it now covers every mode. The Full feed is still available in the options.
+- **Service Status** - Two sensors with the feed operator's own status and the spot rate arriving from PSK Reporter.
+- **Receiver Info** - The decoder, antenna, rig and grid PSK Reporter lists for your station.
 
 ### v2.7.0 Features
 

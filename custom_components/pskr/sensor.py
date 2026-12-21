@@ -20,8 +20,17 @@ from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import ATTRIBUTION, DOMAIN, HEATMAP_WINDOW_HOURS, HF_BANDS, MONITOR_GLOBAL
+from .const import (
+    ATTRIBUTION,
+    DOMAIN,
+    HEATMAP_WINDOW_HOURS,
+    HF_BANDS,
+    MONITOR_GLOBAL,
+    SERVICE_STATUS_URL,
+    VERSION,
+)
 from .coordinator import BandStats, PSKReporterCoordinator, PSKReporterData
+from .service_status import SERVICE_STATES
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -317,6 +326,84 @@ EXTENDED_SENSOR_DESCRIPTIONS: tuple[PSKReporterSensorEntityDescription, ...] = (
     ),
 )
 
+
+
+def _iso(timestamp: Any) -> str | None:
+    """Return a Unix time as ISO text, or None for anything that is not one."""
+    if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)) or not timestamp:
+        return None
+    try:
+        return datetime.fromtimestamp(timestamp, tz=UTC).isoformat()
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+# The feed operator's own view of the service (v2.8.0, both modes)
+SERVICE_SENSOR_DESCRIPTIONS: tuple[PSKReporterSensorEntityDescription, ...] = (
+    PSKReporterSensorEntityDescription(
+        key="service_status",
+        translation_key="service_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=SERVICE_STATES,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        # "Not known" is Home Assistant's own unknown state, not an option
+        value_fn=lambda data: (
+            data.service_status.state
+            if data.service_status and data.service_status.state in SERVICE_STATES
+            else None
+        ),
+        attr_fn=lambda data: {
+            "upstream_spots_per_second": data.service_status.upstream_rate,
+            "hub_spots_per_second": data.service_status.hub_rate,
+            "london_spots_per_second": data.service_status.london_rate,
+            "dallas_spots_per_second": data.service_status.dallas_rate,
+            "reported_at": _iso(data.service_status.generated),
+            "checked_at": _iso(data.service_status.checked),
+            "source": SERVICE_STATUS_URL,
+        } if data.service_status else {},
+    ),
+    PSKReporterSensorEntityDescription(
+        key="service_spot_rate",
+        translation_key="service_spot_rate",
+        native_unit_of_measurement="spots/s",
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        suggested_display_precision=0,
+        value_fn=lambda data: (
+            data.service_status.upstream_rate
+            if data.service_status and data.service_status.state in SERVICE_STATES
+            else None
+        ),
+    ),
+)
+
+# What PSK Reporter lists for this station as a receiver (v2.8.0, personal mode)
+RECEIVER_SENSOR_DESCRIPTIONS: tuple[PSKReporterSensorEntityDescription, ...] = (
+    PSKReporterSensorEntityDescription(
+        key="receiver_info",
+        translation_key="receiver_info",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: (
+            (str(data.receiver_info.get("decoder") or "").strip() or "Listed")[:255]
+            if data.receiver_info
+            else "Not listed"
+        ),
+        attr_fn=lambda data: {
+            "listed": True,
+            "antenna": data.receiver_info.get("antenna") or None,
+            "rig": data.receiver_info.get("rig") or None,
+            "decoder": data.receiver_info.get("decoder") or None,
+            "grid": data.receiver_info.get("grid") or None,
+            "reports_transmission_start": (
+                bool(data.receiver_info["time_start"])
+                if type(data.receiver_info.get("time_start")) is int
+                else None
+            ),
+            "snapshot_at": _iso(data.receiver_info.get("ts")),
+        } if data.receiver_info else {"listed": False},
+    ),
+)
+
 # Global mode sensors (no callsign - PSKReporter-wide stats)
 GLOBAL_SENSOR_DESCRIPTIONS: tuple[PSKReporterSensorEntityDescription, ...] = (
     PSKReporterSensorEntityDescription(
@@ -327,6 +414,7 @@ GLOBAL_SENSOR_DESCRIPTIONS: tuple[PSKReporterSensorEntityDescription, ...] = (
         value_fn=lambda data: data.health.total_messages,
         attr_fn=lambda data: {
             "sample_rate": f"1:{data.sample_rate}",
+            "feed": data.global_feed,
             "processed_messages": data.processed_messages,
         },
     ),
@@ -340,21 +428,14 @@ GLOBAL_SENSOR_DESCRIPTIONS: tuple[PSKReporterSensorEntityDescription, ...] = (
     PSKReporterSensorEntityDescription(
         key="global_most_active_band",
         translation_key="global_most_active_band",
-        value_fn=lambda data: (
-            max(data.band_counts, key=data.band_counts.get)
-            if data.band_counts
-            else "Unknown"
-        ),
+        # The coordinator leaves spots with no known band out of this
+        value_fn=lambda data: data.most_active_band,
         attr_fn=lambda data: {"band_counts": data.band_counts},
     ),
     PSKReporterSensorEntityDescription(
         key="global_most_active_mode",
         translation_key="global_most_active_mode",
-        value_fn=lambda data: (
-            max(data.mode_counts, key=data.mode_counts.get)
-            if data.mode_counts
-            else "Unknown"
-        ),
+        value_fn=lambda data: data.most_active_mode,
         attr_fn=lambda data: {"mode_counts": data.mode_counts},
     ),
     PSKReporterSensorEntityDescription(
@@ -421,8 +502,16 @@ async def async_setup_entry(
             for metric in PERSONAL_BAND_METRICS:
                 entities.append(PSKReporterPersonalBandSensor(coordinator, band, metric))
 
+        # What PSK Reporter lists for this station (v2.8.0)
+        for description in RECEIVER_SENSOR_DESCRIPTIONS:
+            entities.append(PSKReporterSensor(coordinator, description))
+
     # Add health sensors for both modes
     for description in HEALTH_SENSOR_DESCRIPTIONS:
+        entities.append(PSKReporterSensor(coordinator, description))
+
+    # The feed operator's service status (v2.8.0)
+    for description in SERVICE_SENSOR_DESCRIPTIONS:
         entities.append(PSKReporterSensor(coordinator, description))
 
     async_add_entities(entities)
@@ -459,7 +548,7 @@ class PSKReporterSensor(CoordinatorEntity[PSKReporterCoordinator], SensorEntity)
                 name="PSKReporter - Global Monitor",
                 manufacturer="PSKReporter.info",
                 model="PSKReporter HA Bridge (Global)",
-                sw_version="2.7.0",
+                sw_version=VERSION,
                 configuration_url="https://pskreporter.info",
             )
         return DeviceInfo(
@@ -467,7 +556,7 @@ class PSKReporterSensor(CoordinatorEntity[PSKReporterCoordinator], SensorEntity)
             name=f"PSKReporter - {self.coordinator.callsign}",
             manufacturer="PSKReporter.info",
             model="PSKReporter HA Bridge",
-            sw_version="2.7.0",
+            sw_version=VERSION,
             configuration_url="https://pskreporter.info",
         )
 
@@ -514,7 +603,7 @@ class PSKReporterBandSensor(CoordinatorEntity[PSKReporterCoordinator], SensorEnt
             name="PSKReporter - Global Monitor",
             manufacturer="PSKReporter.info",
             model="PSKReporter HA Bridge (Global)",
-            sw_version="2.7.0",
+            sw_version=VERSION,
             configuration_url="https://pskreporter.info",
         )
 
@@ -616,7 +705,7 @@ class PSKReporterPersonalBandSensor(CoordinatorEntity[PSKReporterCoordinator], S
             name=f"PSKReporter - {self.coordinator.callsign}",
             manufacturer="PSKReporter.info",
             model="PSKReporter HA Bridge",
-            sw_version="2.7.0",
+            sw_version=VERSION,
             configuration_url="https://pskreporter.info",
         )
 

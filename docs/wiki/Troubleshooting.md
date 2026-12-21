@@ -48,6 +48,7 @@ logger:
 
 **Diagnostic Steps:**
 1. Check `sensor.pskreporter_{callsign}_feed_status` - shows granular status with reason
+   - Compare `sensor.pskreporter_{callsign}_service_status` (v2.8.0+). A fault there means the feed itself has a problem
 2. Check `sensor.pskreporter_{callsign}_message_rate` - should be > 0 msg/min when active
 3. Check `sensor.pskreporter_{callsign}_connection_status` - should show "Connected"
 4. Check connection_status attributes for `transport_mode` and `transport_port`
@@ -93,9 +94,15 @@ logger:
 **Symptoms:** Global monitor shows 0 spots, but personal monitors work.
 
 **Solutions:**
-1. **Check sample rate** - Default 1:10 means only every 10th message processed
-2. **Wait for accumulation** - Global stats reset every 15 minutes
-3. **Verify topic subscription** - Check logs for `pskr/filter/v2/+/FT8/+/+/#`
+1. **Check Service Status** - If `sensor.pskreporter_global_monitor_service_status` shows a fault, the cause is upstream
+2. **Wait for accumulation** - Global stats reset every 15 minutes, and the default sampled feed carries only 4 to 5 messages a second
+3. **Verify topic subscription** - Check logs for `pskr/filter/v2raw_1pc/#` (sampled feed) or `pskr/filter/v2/+/FT8/+/+/#` (full feed)
+
+### Numbers Changed After Updating to v2.8.0
+
+**Personal monitor counts went up.** Before v2.8.0 a personal monitor processed 1 spot in 10 by default. It now processes all of them.
+
+**Global monitor counts went down, and other modes appeared.** Global mode now takes the feed's 1% sample of every mode, where it used to process 1 in 10 of FT8 and FT4. Every band is still covered. To go back, choose the Full feed in the options.
 
 ### High Memory Usage
 
@@ -103,7 +110,7 @@ logger:
 
 **Solutions:**
 1. **Enable Count-Only Mode** - Options > Count-Only Mode = ON
-2. **Increase Sample Rate** - Higher sample rate = less processing
+2. **Global mode: stay on the Sampled feed** - The Full feed takes several hundred messages a second
 3. **Reduce stats window** - Fewer spots stored (default: 15 min)
 
 ## Installation Issues

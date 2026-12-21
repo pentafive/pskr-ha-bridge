@@ -23,7 +23,9 @@ Monitor amateur radio digital mode propagation from [PSKReporter.info](https://p
 - **Per-Band Activity** - Monitor propagation on 160m through 6m, including 60m
 - **Feed Health Monitoring** - Real-time MQTT connection and data flow status
 - **Low-Resource Mode** - Count-only option for memory-constrained devices
-- **Rate Limiting** - Configurable message sampling for global monitoring
+- **Light on the feed** - Global monitoring uses the feed's own 1% sample by default
+- **Feed Service Status** - The feed operator's own status, so you can tell a fault upstream from one on your side
+- **Receiver Info** - The antenna, rig and decoder PSK Reporter lists for your station
 - **Band Filtering** - Focus on specific bands (e.g., 20m, 40m, 6m)
 - **DXCC Wanted List** - Get alerts when specific DXCC/band combinations are spotted
 - **Activity Heatmap** - 24-hour rolling hour×band spot matrix for visualization
@@ -125,14 +127,17 @@ For container deployment or MQTT-based integration:
 | **Health** | Reconnect Count | Connection restarts | count |
 | **Health** | Sequence Gaps | Missed messages detected | count |
 | **Health** | Parse Errors | Malformed messages | count |
+| **Service** | Service Status | The feed operator's status: working normally, one server at fault, no spots from PSK Reporter, not delivering, or not publishing. Unknown when the status cannot be read | state |
+| **Service** | Service Spot Rate | Spots per second arriving at the feed from PSK Reporter | spots/s |
+| **Station** | Receiver Info | Decoder PSK Reporter lists for your station; antenna, rig and grid as attributes. "Not listed" if you are not reporting | text |
 
-**v2.7.0:** Personal mode has 84 sensors + 2 binary sensors (9 activity + 10 extended + 2 wanted + 1 heatmap + 7 health + 55 per-band + 1 feed health binary + 1 wanted match binary).
+**v2.8.0:** Personal mode has 87 sensors + 2 binary sensors (9 activity + 10 extended + 2 wanted + 1 heatmap + 7 health + 2 service + 1 receiver info + 55 per-band + 1 feed health binary + 1 wanted match binary).
 
 ### Global Monitor Sensors
 
 | Category | Sensor | Description | Unit |
 |----------|--------|-------------|------|
-| **Activity** | Global Spots | Total MQTT messages | spots |
+| **Activity** | Global Spots | Every message received from the feed, before any local sampling | spots |
 | **Activity** | Global Unique Stations | Stations seen | stations |
 | **Propagation** | Most Active Band (Global) | Top band | band |
 | **Propagation** | Most Active Mode (Global) | Top mode | mode |
@@ -148,6 +153,7 @@ For container deployment or MQTT-based integration:
 | **Per-Band** | 6m Activity | 6m spot count | spots |
 | **Activity** | Activity Heatmap | 24h rolling hour×band matrix | spots |
 | **Health** | *(same as personal)* | | |
+| **Service** | Service Status, Service Spot Rate | *(same as personal)* | |
 
 ### Binary Sensors
 
@@ -188,11 +194,24 @@ The `feed_health` binary sensor and `feed_status` sensor indicate data flow stat
 - PSKReporter MQTT feed is down (rare)
 - Network connectivity issue
 
-### Sample Rate (Global Mode)
+### Global Feed and Sample Rate (Global Mode)
 
-Global mode processes 1 in N messages to reduce CPU/memory load. Default: 1:10.
+Global mode has two feeds, chosen in the options:
 
-At ~1500 messages/minute globally, sampling 1:10 means processing ~150/min - statistically representative while being resource-friendly.
+| Feed | What you receive | Global Spots counts | Per-band, mode and station figures count |
+|------|------------------|------------------|------------------|
+| **Sampled** (default) | A random 1% of all spots in every mode, chosen by the feed's server. About 4 to 5 messages a second | every message received: 1 spot in 100 | the same: 1 spot in 100 |
+| **Full** | Every FT8 and FT4 spot, several hundred a second | every message received: every spot | 1 message in N, processed locally (Sample Rate, default 10) |
+
+The Activity Heatmap counts every message received on one of the bands it lists (160m to 6m), on either feed.
+
+The sampled feed is the default because the feed's [terms of use](https://www.mqtt.pskreporter.info/#terms) ask programs with many users not to take whole bands; too many clients doing that has taken the service down before. Both feeds cover every band. The sampled feed also carries modes other than FT8 and FT4, so the shares between bands and modes can differ from the Full feed's. Counts are not scaled up: the `sample_rate` attribute on Global Spots gives the rate behind the per-band, mode and station figures (`1:100` on the sampled feed).
+
+A personal monitor is not sampled. It processes every spot for your callsign.
+
+### Feed Service Status
+
+The Service Status sensor shows what the feed's operator reports about the service, read from [the feed's status page](https://www.mqtt.pskreporter.info/status.html) data every 10 minutes (one request for the whole Home Assistant instance, however many monitors you have). Use it with Feed Status: if your feed is stale and Service Status shows a fault, the cause is upstream. It can be switched off in the options.
 
 ### Band Activity
 
@@ -244,7 +263,13 @@ Configure filtering via **Settings > Devices & Services > PSKReporter > Configur
 |--------|-------------|---------|
 | Connection Transport | MQTT transport method (see Transport Options below) | WebSocket+TLS |
 | Count-Only Mode | Don't store individual spots (reduces memory) | Off |
-| Sample Rate | Process 1 in N messages (range: 1-100, where 1 = all) | 10 |
+| Check Feed Service Status | Read the feed operator's status every 10 minutes | On |
+
+**Global Mode Only:**
+| Option | Description | Default |
+|--------|-------------|---------|
+| Global Feed | Sampled (1% of all spots, all modes) or Full (every FT8 and FT4 spot) | Sampled |
+| Sample Rate | Full feed only: process 1 in N messages (range: 1-100, where 1 = all) | 10 |
 
 **Personal Mode Only:**
 | Option | Description | Default |
@@ -309,7 +334,13 @@ pskr/filter/v2/+/+/{callsign}/+/#  (RX - spots received by callsign)
 pskr/filter/v2/+/+/+/{callsign}/#  (TX - spots sent by callsign)
 ```
 
-Global monitor subscribes to FT8/FT4 (90%+ of traffic):
+A personal monitor also subscribes to `pskr/rxinfo/{callsign}`, one retained message with your station's receiver details.
+
+Global monitor subscribes to the feed's 1% sample (default):
+```
+pskr/filter/v2raw_1pc/#
+```
+or, with the Full feed chosen, to FT8/FT4 (90%+ of traffic):
 ```
 pskr/filter/v2/+/FT8/+/+/#
 pskr/filter/v2/+/FT4/+/+/#

@@ -14,7 +14,7 @@ from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import ATTRIBUTION, DOMAIN, MONITOR_GLOBAL
+from .const import ATTRIBUTION, DOMAIN, MONITOR_GLOBAL, VERSION
 from .coordinator import PSKReporterCoordinator
 
 
@@ -65,7 +65,7 @@ class PSKReporterFeedHealthBinarySensor(
                 name="PSKReporter - Global Monitor",
                 manufacturer="PSKReporter.info",
                 model="PSKReporter HA Bridge (Global)",
-                sw_version="2.7.0",
+                sw_version=VERSION,
                 configuration_url="https://pskreporter.info",
             )
         return DeviceInfo(
@@ -73,7 +73,7 @@ class PSKReporterFeedHealthBinarySensor(
             name=f"PSKReporter - {self.coordinator.callsign}",
             manufacturer="PSKReporter.info",
             model="PSKReporter HA Bridge",
-            sw_version="2.7.0",
+            sw_version=VERSION,
             configuration_url="https://pskreporter.info",
         )
 
@@ -126,7 +126,7 @@ class PSKReporterWantedMatchBinarySensor(
             name=f"PSKReporter - {self.coordinator.callsign}",
             manufacturer="PSKReporter.info",
             model="PSKReporter HA Bridge",
-            sw_version="2.7.0",
+            sw_version=VERSION,
             configuration_url="https://pskreporter.info",
         )
 

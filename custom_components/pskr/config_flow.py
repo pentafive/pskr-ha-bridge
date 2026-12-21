@@ -25,20 +25,26 @@ from .const import (
     CONF_COUNTRY_BLOCK,
     CONF_DIRECTION,
     CONF_DXCC_WANTED,
+    CONF_GLOBAL_FEED,
     CONF_MAX_DISTANCE,
     CONF_MIN_DISTANCE,
     CONF_MODE_FILTER,
     CONF_SAMPLE_RATE,
+    CONF_SERVICE_STATUS,
     CONF_TRANSPORT,
     DEFAULT_COUNT_ONLY,
     DEFAULT_DIRECTION,
+    DEFAULT_GLOBAL_FEED,
     DEFAULT_SAMPLE_RATE,
+    DEFAULT_SERVICE_STATUS,
     DEFAULT_TRANSPORT,
     DIGITAL_MODES,
     DIRECTION_DUAL,
     DIRECTION_RX,
     DIRECTION_TX,
     DOMAIN,
+    GLOBAL_FEED_FULL,
+    GLOBAL_FEED_SAMPLED,
     HF_BANDS,
     MONITOR_GLOBAL,
     MONITOR_PERSONAL,
@@ -184,7 +190,12 @@ class PSKReporterOptionsFlow(OptionsFlow):
             return self.async_create_entry(title="", data=processed_input)
 
         options = self.config_entry.options
-        is_global = self.config_entry.data.get(CONF_MONITOR_TYPE) == MONITOR_GLOBAL
+        # Entries from before v2.1.1 have no monitor type; the coordinator
+        # treats an entry without a callsign as global, so this does too.
+        is_global = (
+            self.config_entry.data.get(CONF_MONITOR_TYPE) == MONITOR_GLOBAL
+            or not self.config_entry.data.get(CONF_CALLSIGN)
+        )
 
         # Transport options with descriptions
         transport_options = [
@@ -210,10 +221,30 @@ class PSKReporterOptionsFlow(OptionsFlow):
                 default=options.get(CONF_COUNT_ONLY, DEFAULT_COUNT_ONLY),
             ): bool,
             vol.Optional(
+                CONF_SERVICE_STATUS,
+                default=options.get(CONF_SERVICE_STATUS, DEFAULT_SERVICE_STATUS),
+            ): bool,
+        }
+
+        # Global monitor: which feed, and local sampling for the full feed.
+        # A personal monitor always processes every spot for its callsign.
+        if is_global:
+            schema_dict[vol.Optional(
+                CONF_GLOBAL_FEED,
+                default=options.get(CONF_GLOBAL_FEED, DEFAULT_GLOBAL_FEED),
+            )] = SelectSelector(
+                SelectSelectorConfig(
+                    options=[
+                        {"value": GLOBAL_FEED_SAMPLED, "label": "Sampled: 1% of all spots, all modes (recommended)"},
+                        {"value": GLOBAL_FEED_FULL, "label": "Full: every FT8 and FT4 spot"},
+                    ],
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            )
+            schema_dict[vol.Optional(
                 CONF_SAMPLE_RATE,
                 default=options.get(CONF_SAMPLE_RATE, DEFAULT_SAMPLE_RATE),
-            ): vol.All(vol.Coerce(int), vol.Range(min=1, max=100)),
-        }
+            )] = vol.All(vol.Coerce(int), vol.Range(min=1, max=100))
 
         # Personal monitor gets additional filter options
         if not is_global:

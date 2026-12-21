@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.0] - 2026-12-20
+
+### Fixed
+- **Personal monitors processed only 1 spot in 10.** The sample rate (default 10) was meant for global monitoring but was applied to personal monitors too, since v2.0.0. A personal monitor now processes every spot for its callsign. **Expect Total Spots, station and country counts, per-band figures and wanted-list matches to rise after updating.** The Sample Rate option no longer appears for personal monitors.
+
+### Added
+- **Service Status** and **Service Spot Rate** sensors (both modes, diagnostic). They show what the feed's operator publishes about the service: working normally, one of the two public servers at fault, no spots arriving from PSK Reporter, spots not being delivered, or nothing being published. The status file is read in the background every 10 minutes, once for the whole Home Assistant instance, so the first reading normally appears within a minute of start-up. The check can be switched off in the options.
+- **Receiver Info** sensor (personal mode, diagnostic): the decoder software PSK Reporter lists for your station, with antenna, rig and grid as attributes, from the feed's new `pskr/rxinfo` topic. It reads "Not listed" when your station is not reporting, and is asked for again whenever the connection comes back.
+- **Global Feed** option for global monitors: Sampled or Full.
+
+### Changed
+- **Global mode now uses the feed's 1% sample by default** (`pskr/filter/v2raw_1pc`), in place of every FT8 and FT4 spot with 1 in 10 processed locally. The feed's [terms of use](https://www.mqtt.pskreporter.info/#terms) ask programs with many users not to take whole bands. What changes for an existing global monitor:
+  - Counts are about a tenth of what they were (1 spot in 100, where the default was 1 in 10). Every band is still covered.
+  - Global Spots and the Activity Heatmap count messages as they arrive, before any local sampling, and are now about a hundredth of what they were.
+  - Every mode is included, so Most Active Mode can show modes other than FT8 and FT4.
+  - Traffic from the feed drops from several hundred messages a second to 4 or 5.
+  - The `sample_rate` attribute on Global Spots reads `1:100`, and a new `feed` attribute says which feed is in use.
+  - To keep the old behaviour, choose **Full** under Global Feed in the options.
+- A band or mode the feed could not validate is counted as Unknown and is never reported as the most active.
+- The version shown on the device page now comes from one place in the code.
+
+### Not changed
+- The Docker bridge. It monitors one callsign, takes every spot for it, and has none of the new sensors.
+
+---
+
 ## [2.7.0] - 2026-12-20
 
 ### Added

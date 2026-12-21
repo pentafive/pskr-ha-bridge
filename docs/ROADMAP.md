@@ -2,7 +2,7 @@
 
 Future enhancements for pskr-ha-bridge.
 
-## v2.7.x - Advanced Features
+## Next - Advanced Features
 
 - [ ] **Contest mode** - Track unique multipliers for contest logging
 
